@@ -1,60 +1,164 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import * as THREE from "three";
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+import { Planet } from "./entities/Planet.js";
+import { Spaceship } from "./entities/Spaceship.js";
+import { Starfield } from "./world/Starfield.js";
+import { Input } from "./systems/Input.js";
+import { FlightController } from "./controllers/FlightController.js";
+import { CameraController } from "./controllers/CameraController.js";
 
-<div class="ticks"></div>
+import "./style.css";
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+// Scene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+// Camera
+const camera = new THREE.PerspectiveCamera(
+    75,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    20000
+);
 
-setupCounter(document.querySelector('#counter'))
+// Renderer
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+);
+
+document.body.appendChild(renderer.domElement);
+
+// Starfield
+const starfield = new Starfield();
+starfield.addToScene(scene);
+
+// Starting planet
+const planetA = new Planet({
+    name: "Haven",
+    radius: 40,
+    color: 0x448844,
+    position: new THREE.Vector3(0, 0, 0),
+    gravity: 9.8
+});
+
+planetA.addToScene(scene);
+
+// Destination planet
+const planetB = new Planet({
+    name: "Ember",
+    radius: 65,
+    color: 0xbb5533,
+    position: new THREE.Vector3(700, 200, -1200),
+    gravity: 6
+});
+
+planetB.addToScene(scene);
+
+const planets = [
+    planetA,
+    planetB
+];
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(
+    0xffffff,
+    0.3
+);
+
+scene.add(ambientLight);
+
+const sunlight = new THREE.DirectionalLight(
+    0xffffff,
+    2
+);
+
+sunlight.position.set(100, 80, 50);
+
+scene.add(sunlight);
+
+// Spaceship
+const spaceship = new Spaceship({
+    position: new THREE.Vector3(0, 55, 0)
+});
+
+spaceship.addToScene(scene);
+
+// Initially point toward Ember
+spaceship.mesh.lookAt(
+    spaceship.position.clone()
+        .multiplyScalar(2)
+        .sub(planetB.position)
+);
+
+// Input
+const input = new Input();
+
+// Flight controller
+const flightController = new FlightController(
+    spaceship,
+    input
+);
+
+// Camera controller
+const cameraController = new CameraController(
+    camera,
+    spaceship
+);
+
+// Initialize camera position
+camera.position.copy(
+    cameraController.offset
+        .clone()
+        .applyQuaternion(spaceship.quaternion)
+        .add(spaceship.position)
+);
+
+cameraController.update(0);
+
+// Window resizing
+window.addEventListener("resize", () => {
+
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+});
+
+// Game loop
+let previousTime = performance.now();
+
+function animate(currentTime) {
+
+    requestAnimationFrame(animate);
+
+    const deltaTime = Math.min(
+        (currentTime - previousTime) / 1000,
+        0.05
+    );
+
+    previousTime = currentTime;
+
+    flightController.update(deltaTime);
+
+    cameraController.update(deltaTime);
+
+    starfield.mesh.position.copy(camera.position);
+
+    renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
