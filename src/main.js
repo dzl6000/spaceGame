@@ -6,6 +6,9 @@ import { Starfield } from "./world/Starfield.js";
 import { Input } from "./systems/Input.js";
 import { FlightController } from "./controllers/FlightController.js";
 import { CameraController } from "./controllers/CameraController.js";
+import { HUD } from "./ui/HUD.js";
+import { Gravity } from "./systems/Gravity.js";
+import { Collision } from "./systems/Collision.js";
 
 import "./style.css";
 
@@ -68,6 +71,10 @@ const planets = [
     planetB
 ];
 
+const gravity = new Gravity(planets);
+
+const collision = new Collision(planets);
+
 // Lighting
 const ambientLight = new THREE.AmbientLight(
     0xffffff,
@@ -114,6 +121,13 @@ const cameraController = new CameraController(
     spaceship
 );
 
+// HUD
+const hud = new HUD(
+    spaceship,
+    planets,
+    planetB
+);
+
 // Initialize camera position
 camera.position.copy(
     cameraController.offset
@@ -152,13 +166,25 @@ function animate(currentTime) {
 
     previousTime = currentTime;
 
+    // Apply planetary gravity
+    gravity.apply(spaceship, deltaTime);
+
+    // Process flight controls and movement
     flightController.update(deltaTime);
 
+    // Prevent planetary penetration
+    collision.resolve(spaceship);
+
+    // Update camera
     cameraController.update(deltaTime);
 
+    // Update background stars
     starfield.mesh.position.copy(camera.position);
 
+    // Update instruments
+    hud.update();
+
+    // Render universe
     renderer.render(scene, camera);
 }
-
 requestAnimationFrame(animate);

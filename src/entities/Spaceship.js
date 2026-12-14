@@ -8,6 +8,7 @@ export class Spaceship {
         this.mesh = new THREE.Group();
 
         this.velocity = new THREE.Vector3();
+        this.collisionRadius = 4;
 
         this.acceleration = 40;
         this.maxSpeed = 150;

@@ -15,3 +15,105 @@ body {
 canvas {
     display: block;
 }
+
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+
+    color: #8fe5e1;
+    font-family: Consolas, monospace;
+    font-size: 14px;
+
+    user-select: none;
+}
+
+.hud-panel {
+    position: absolute;
+    padding: 15px;
+
+    background: rgba(5, 20, 28, 0.65);
+    border: 1px solid rgba(143, 229, 225, 0.3);
+    border-radius: 5px;
+
+    line-height: 1.8;
+}
+
+.telemetry {
+    top: 20px;
+    left: 20px;
+    min-width: 220px;
+}
+
+.destination {
+    top: 20px;
+    right: 20px;
+    min-width: 180px;
+}
+
+.hud-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    opacity: 0.7;
+}
+
+.hud-speed {
+    font-size: 36px;
+    line-height: 1.4;
+}
+
+.hud-speed small {
+    font-size: 12px;
+}
+
+#destination-name {
+    font-size: 24px;
+}
+
+.reticle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+
+    width: 24px;
+    height: 24px;
+
+    transform: translate(-50%, -50%);
+
+    border: 1px solid rgba(143, 229, 225, 0.7);
+    border-radius: 50%;
+}
+
+.reticle::before,
+.reticle::after {
+    content: "";
+    position: absolute;
+    background: #8fe5e1;
+}
+
+.reticle::before {
+    width: 34px;
+    height: 1px;
+    top: 50%;
+    left: -6px;
+}
+
+.reticle::after {
+    width: 1px;
+    height: 34px;
+    left: 50%;
+    top: -6px;
+}
+
+.flight-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.8;
+    opacity: 0.65;
+}
