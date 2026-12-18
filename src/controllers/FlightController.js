@@ -1,25 +1,45 @@
 export class FlightController {
-    constructor(spaceship, input) {
-
+    constructor(spaceship, input, alignment, gravity) {
         this.spaceship = spaceship;
         this.input = input;
+        this.alignment = alignment;
+        this.gravity = gravity;
+
+        this.lWasPressed = false;
     }
 
     update(deltaTime) {
-
         const ship = this.spaceship;
         const input = this.input;
 
-        const rotation =
-            ship.rotationSpeed * deltaTime;
+        // Toggle planetary alignment
+        const lPressed = input.isPressed("KeyL");
 
-        // Pitch
-        if (input.isPressed("ArrowUp")) {
-            ship.mesh.rotateX(-rotation);
+        if (lPressed && !this.lWasPressed) {
+            this.alignment.toggle();
         }
 
-        if (input.isPressed("ArrowDown")) {
-            ship.mesh.rotateX(rotation);
+        this.lWasPressed = lPressed;
+
+        const rotation = ship.rotationSpeed * deltaTime;
+
+        // Pitch and roll
+        if (!this.alignment.active) {
+            if (input.isPressed("ArrowUp")) {
+                ship.mesh.rotateX(-rotation);
+            }
+
+            if (input.isPressed("ArrowDown")) {
+                ship.mesh.rotateX(rotation);
+            }
+
+            if (input.isPressed("KeyQ")) {
+                ship.mesh.rotateZ(rotation);
+            }
+
+            if (input.isPressed("KeyE")) {
+                ship.mesh.rotateZ(-rotation);
+            }
         }
 
         // Yaw
@@ -31,19 +51,27 @@ export class FlightController {
             ship.mesh.rotateY(-rotation);
         }
 
-        // Roll
-        if (input.isPressed("KeyQ")) {
-            ship.mesh.rotateZ(rotation);
+        // Apply planetary alignment
+        this.alignment.update(deltaTime);
+
+        // Gravity compensation
+        if (this.alignment.active) {
+            const gravityAcceleration =
+                this.gravity.getAcceleration(ship.position);
+
+            ship.velocity.addScaledVector(
+                gravityAcceleration,
+                -deltaTime
+            );
         }
 
-        if (input.isPressed("KeyE")) {
-            ship.mesh.rotateZ(-rotation);
-        }
-
+        // Calculate local movement directions
         const forward = ship.getForwardDirection();
+        const right = ship.getRightDirection();
+        const up = ship.getUpDirection();
 
-        const boosting =
-            input.isPressed("ShiftLeft");
+        // Boost
+        const boosting = input.isPressed("ShiftLeft");
 
         const acceleration = boosting
             ? ship.acceleration * 3
@@ -69,18 +97,56 @@ export class FlightController {
             );
         }
 
+        // Lateral thrust - left
+        if (input.isPressed("KeyA")) {
+            ship.velocity.addScaledVector(
+                right,
+                -ship.lateralAcceleration * deltaTime
+            );
+        }
+
+        // Lateral thrust - right
+        if (input.isPressed("KeyD")) {
+            ship.velocity.addScaledVector(
+                right,
+                ship.lateralAcceleration * deltaTime
+            );
+        }
+
+        // Vertical thrust - up
+        if (input.isPressed("KeyR")) {
+            ship.velocity.addScaledVector(
+                up,
+                ship.verticalAcceleration * deltaTime
+            );
+        }
+
+        // Vertical thrust - down
+        if (input.isPressed("KeyF")) {
+            ship.velocity.addScaledVector(
+                up,
+                -ship.verticalAcceleration * deltaTime
+            );
+        }
+
         // Braking
         if (input.isPressed("Space")) {
             ship.velocity.multiplyScalar(
                 Math.exp(-3 * deltaTime)
             );
+
+            // Eliminate tiny residual movement
+            if (ship.velocity.length() < 0.05) {
+                ship.velocity.set(0, 0, 0);
+            }
         }
 
-        // Speed limit
+        // Limit maximum speed
         if (ship.velocity.length() > maxSpeed) {
             ship.velocity.setLength(maxSpeed);
         }
 
+        // Update spaceship position
         ship.update(deltaTime);
     }
 }

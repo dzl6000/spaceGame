@@ -1,54 +1,88 @@
 export class HUD {
-    constructor(spaceship, planets, destination) {
+    constructor(spaceship, planets, destination, alignment, telemetry) {
 
         this.spaceship = spaceship;
         this.planets = planets;
         this.destination = destination;
+        this.alignment = alignment;
+        this.telemetry = telemetry;
 
         this.element = document.createElement("div");
 
         this.element.id = "hud";
 
-        this.element.innerHTML = `
-            <div class="hud-panel telemetry">
-                <div class="hud-label">
-                    FLIGHT TELEMETRY
-                </div>
+       this.element.innerHTML = `
+    <div class="hud-panel telemetry">
+        <div class="hud-label">
+            FLIGHT TELEMETRY
+        </div>
 
-                <div class="hud-speed">
-                    <span id="speed">0.0</span>
-                    <small>m/s</small>
-                </div>
+        <div class="hud-speed">
+            <span id="speed">0.0</span>
+            <small>m/s</small>
+        </div>
 
-                <div>
-                    NEAREST: <span id="nearest">--</span>
-                </div>
+        <div>
+            NEAREST: <span id="nearest">--</span>
+        </div>
 
-                <div>
-                    ALT: <span id="altitude">0.0</span> m
-                </div>
-            </div>
+        <div>
+            ALT: <span id="altitude">0.0</span> m
+        </div>
 
-            <div class="hud-panel destination">
-                <div class="hud-label">
-                    DESTINATION
-                </div>
+        <div>
+            MODE: <span id="flight-mode">FREE FLIGHT</span>
+        </div>
+    </div>
 
-                <div id="destination-name"></div>
+    <div class="hud-panel destination">
+        <div class="hud-label">
+            DESTINATION
+        </div>
 
-                <div>
-                    DIST: <span id="distance">0.0</span> m
-                </div>
-            </div>
+        <div id="destination-name">--</div>
 
-            <div class="reticle"></div>
+        <div>
+            DISTANCE: <span id="distance">0.0</span> m
+        </div>
+    </div>
 
-            <div class="flight-controls">
-                W/S THRUST · ARROWS STEER · Q/E ROLL
-                <br>
-                SHIFT BOOST · SPACE BRAKE
-            </div>
-        `;
+    <div class="landing-panel" id="landing-panel">
+        <div class="landing-heading">
+            LANDING TELEMETRY
+        </div>
+
+        <div>
+            CLEARANCE:
+            <span id="clearance">0.0</span> m
+        </div>
+
+        <div>
+            VERTICAL SPEED:
+            <span id="vertical-speed">0.0</span> m/s
+        </div>
+
+        <div>
+            HORIZONTAL SPEED:
+            <span id="horizontal-speed">0.0</span> m/s
+        </div>
+
+        <div>
+            ALIGNMENT:
+            <span id="alignment-angle">0.0</span>°
+        </div>
+    </div>
+
+    <div class="reticle"></div>
+
+    <div class="flight-controls">
+        W/S THRUST · ARROWS STEER · Q/E ROLL
+        <br>
+        A/D STRAFE · R/F VERTICAL THRUST
+        <br>
+        SHIFT BOOST · SPACE BRAKE · L ALIGNMENT
+    </div>
+`;
 
         document.body.appendChild(this.element);
 
@@ -118,5 +152,37 @@ export class HUD {
             this.distanceElement.textContent =
                 distance.toFixed(1);
         }
+       
+        document.getElementById("flight-mode").textContent =
+    this.alignment.active
+        ? "LANDING ASSIST"
+        : "FREE FLIGHT";
+
+        // Landing telemetry
+        const readings = this.telemetry.getReadings();
+
+        const landingPanel =
+            document.getElementById("landing-panel");
+
+        landingPanel.style.display =
+            readings && readings.altitude <= 100
+                ? "block"
+                : "none";
+
+        if (readings) {
+            document.getElementById("clearance").textContent =
+                readings.clearance.toFixed(1);
+
+            document.getElementById("vertical-speed").textContent =
+                (readings.verticalSpeed > 0 ? "+" : "")
+                + readings.verticalSpeed.toFixed(1);
+
+            document.getElementById("horizontal-speed").textContent =
+                readings.horizontalSpeed.toFixed(1);
+
+            document.getElementById("alignment-angle").textContent =
+                readings.alignmentAngle.toFixed(1);
+        }
     }
+
 }

@@ -11,6 +11,8 @@ export class Spaceship {
         this.collisionRadius = 4;
 
         this.acceleration = 40;
+        this.lateralAcceleration = 20;
+        this.verticalAcceleration = 20;
         this.maxSpeed = 150;
         this.boostSpeed = 400;
         this.rotationSpeed = 1.5;
@@ -102,6 +104,15 @@ export class Spaceship {
     getForwardDirection() {
         return new THREE.Vector3(0, 0, -1)
             .applyQuaternion(this.quaternion);
+    }
+    getRightDirection() {
+    return new THREE.Vector3(1, 0, 0)
+        .applyQuaternion(this.quaternion);
+    }
+
+    getUpDirection() {
+    return new THREE.Vector3(0, 1, 0)
+        .applyQuaternion(this.quaternion);
     }
 
     update(deltaTime) {

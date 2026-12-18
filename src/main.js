@@ -9,6 +9,10 @@ import { CameraController } from "./controllers/CameraController.js";
 import { HUD } from "./ui/HUD.js";
 import { Gravity } from "./systems/Gravity.js";
 import { Collision } from "./systems/Collision.js";
+import { PlanetaryAlignment }
+    from "./systems/PlanetaryAlignment.js";
+import { PlanetaryTelemetry }
+    from "./systems/PlanetaryTelemetry.js";
 
 import "./style.css";
 
@@ -106,13 +110,18 @@ spaceship.mesh.lookAt(
         .sub(planetB.position)
 );
 
-// Input
 const input = new Input();
 
-// Flight controller
+const alignment = new PlanetaryAlignment(
+    spaceship,
+    planets
+);
+
 const flightController = new FlightController(
     spaceship,
-    input
+    input,
+    alignment,
+    gravity
 );
 
 // Camera controller
@@ -121,11 +130,19 @@ const cameraController = new CameraController(
     spaceship
 );
 
+//Telemetry
+const telemetry = new PlanetaryTelemetry(
+    spaceship,
+    planets
+);
+
 // HUD
 const hud = new HUD(
     spaceship,
     planets,
-    planetB
+    planetB,
+    alignment,
+    telemetry
 );
 
 // Initialize camera position
