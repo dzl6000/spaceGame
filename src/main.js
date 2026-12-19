@@ -13,6 +13,8 @@ import { PlanetaryAlignment }
     from "./systems/PlanetaryAlignment.js";
 import { PlanetaryTelemetry }
     from "./systems/PlanetaryTelemetry.js";
+import { LandingSystem }
+    from "./systems/LandingSystem.js";
 
 import "./style.css";
 
@@ -136,13 +138,21 @@ const telemetry = new PlanetaryTelemetry(
     planets
 );
 
+//Landing
+const landing = new LandingSystem(
+    spaceship,
+    alignment,
+    telemetry
+);
+
 // HUD
 const hud = new HUD(
     spaceship,
     planets,
     planetB,
     alignment,
-    telemetry
+    telemetry,
+    landing
 );
 
 // Initialize camera position
@@ -183,15 +193,34 @@ function animate(currentTime) {
 
     previousTime = currentTime;
 
-    // Apply planetary gravity
+    if (landing.landed) {
+    // Takeoff controls
+    if (input.isPressed("KeyR")) {
+        landing.takeoff();
+    }
+} else {
+    // Normal flight physics
     gravity.apply(spaceship, deltaTime);
 
-    // Process flight controls and movement
     flightController.update(deltaTime);
 
-    // Prevent planetary penetration
-    collision.resolve(spaceship);
+    landing.update();
 
+    collision.resolve(spaceship);
+}
+// Automatic landing gear deployment
+const readings = telemetry.getReadings();
+
+const deployGear =
+    landing.landed ||
+    (
+        alignment.active &&
+        readings &&
+        readings.clearance <= 10
+    );
+
+spaceship.setLandingGear(deployGear);
+spaceship.updateLandingGear(deltaTime);
     // Update camera
     cameraController.update(deltaTime);
 

@@ -21,10 +21,20 @@ export class FlightController {
 
         this.lWasPressed = lPressed;
 
-        const rotation = ship.rotationSpeed * deltaTime;
+        // Update planetary alignment
+        this.alignment.update(deltaTime);
+
+        const assisted = this.alignment.active;
+
+        // Select rotation speed
+        const rotationSpeed = assisted
+            ? ship.landingRotationSpeed
+            : ship.rotationSpeed;
+
+        const rotation = rotationSpeed * deltaTime;
 
         // Pitch and roll
-        if (!this.alignment.active) {
+        if (!assisted) {
             if (input.isPressed("ArrowUp")) {
                 ship.mesh.rotateX(-rotation);
             }
@@ -51,11 +61,8 @@ export class FlightController {
             ship.mesh.rotateY(-rotation);
         }
 
-        // Apply planetary alignment
-        this.alignment.update(deltaTime);
-
         // Gravity compensation
-        if (this.alignment.active) {
+        if (assisted) {
             const gravityAcceleration =
                 this.gravity.getAcceleration(ship.position);
 
@@ -66,20 +73,65 @@ export class FlightController {
         }
 
         // Calculate local movement directions
-        const forward = ship.getForwardDirection();
-        const right = ship.getRightDirection();
-        const up = ship.getUpDirection();
+    const forward = ship.getForwardDirection();
+    const right = ship.getRightDirection();
+    const up = ship.getUpDirection();
 
-        // Boost
-        const boosting = input.isPressed("ShiftLeft");
+    // Keep assisted thrust relative to the planetary surface
+    if (assisted && this.alignment.targetPlanet) {
+    const planet = this.alignment.targetPlanet;
 
-        const acceleration = boosting
-            ? ship.acceleration * 3
-            : ship.acceleration;
+    const planetaryUp = ship.position.clone()
+        .sub(planet.position)
+        .normalize();
 
-        const maxSpeed = boosting
-            ? ship.boostSpeed
-            : ship.maxSpeed;
+    // Project forward thrust onto the surface
+    forward.addScaledVector(
+        planetaryUp,
+        -forward.dot(planetaryUp)
+    );
+
+    if (forward.lengthSq() < 0.0001) {
+        forward.crossVectors(planetaryUp, right);
+    }
+
+    forward.normalize();
+
+    // Calculate perpendicular horizontal thrust
+    right.crossVectors(forward, planetaryUp)
+        .normalize();
+
+    // Vertical thrust is always radial
+    up.copy(planetaryUp);
+}
+
+        // Boost is only available during free flight
+        const boosting =
+            !assisted && input.isPressed("ShiftLeft");
+
+        // Select flight characteristics
+        const acceleration = assisted
+            ? ship.landingAcceleration
+            : boosting
+                ? ship.acceleration * 3
+                : ship.acceleration;
+
+        const lateralAcceleration = assisted
+            ? ship.landingLateralAcceleration
+            : ship.lateralAcceleration;
+
+        const verticalAcceleration = assisted
+            ? ship.landingVerticalAcceleration
+            : ship.verticalAcceleration;
+
+        const maxSpeed = assisted
+            ? ship.landingMaxSpeed
+            : boosting
+                ? ship.boostSpeed
+                : ship.maxSpeed;
+
+        // Preserve momentum when activating assistance
+        const speedBeforeThrust = ship.velocity.length();
 
         // Forward thrust
         if (input.isPressed("KeyW")) {
@@ -101,7 +153,7 @@ export class FlightController {
         if (input.isPressed("KeyA")) {
             ship.velocity.addScaledVector(
                 right,
-                -ship.lateralAcceleration * deltaTime
+                -lateralAcceleration * deltaTime
             );
         }
 
@@ -109,7 +161,7 @@ export class FlightController {
         if (input.isPressed("KeyD")) {
             ship.velocity.addScaledVector(
                 right,
-                ship.lateralAcceleration * deltaTime
+                lateralAcceleration * deltaTime
             );
         }
 
@@ -117,7 +169,7 @@ export class FlightController {
         if (input.isPressed("KeyR")) {
             ship.velocity.addScaledVector(
                 up,
-                ship.verticalAcceleration * deltaTime
+                verticalAcceleration * deltaTime
             );
         }
 
@@ -125,8 +177,17 @@ export class FlightController {
         if (input.isPressed("KeyF")) {
             ship.velocity.addScaledVector(
                 up,
-                -ship.verticalAcceleration * deltaTime
+                -verticalAcceleration * deltaTime
             );
+        }
+
+        // Speed limit
+        const allowedSpeed = assisted
+            ? Math.max(maxSpeed, speedBeforeThrust)
+            : maxSpeed;
+
+        if (ship.velocity.length() > allowedSpeed) {
+            ship.velocity.setLength(allowedSpeed);
         }
 
         // Braking
@@ -135,18 +196,52 @@ export class FlightController {
                 Math.exp(-3 * deltaTime)
             );
 
-            // Eliminate tiny residual movement
             if (ship.velocity.length() < 0.05) {
                 ship.velocity.set(0, 0, 0);
             }
         }
 
-        // Limit maximum speed
-        if (ship.velocity.length() > maxSpeed) {
-            ship.velocity.setLength(maxSpeed);
-        }
-
         // Update spaceship position
-        ship.update(deltaTime);
+if (assisted && this.alignment.targetPlanet) {
+    const planet = this.alignment.targetPlanet;
+
+    // Calculate current distance from planet center
+    const offset = ship.position.clone()
+        .sub(planet.position);
+
+    const radius = offset.length();
+    const up = offset.clone().normalize();
+
+    // Separate vertical and horizontal velocity
+    const verticalSpeed = ship.velocity.dot(up);
+
+    const horizontalVelocity = ship.velocity.clone()
+        .addScaledVector(up, -verticalSpeed);
+
+    // Calculate intended distance from planet center
+    const targetRadius = radius
+        + verticalSpeed * deltaTime;
+
+    // Apply horizontal movement
+    const newUp = offset.clone()
+        .addScaledVector(horizontalVelocity, deltaTime)
+        .normalize();
+
+    // Rotate velocity to follow planetary curvature
+    const transport = ship.quaternion.clone()
+        .setFromUnitVectors(up, newUp);
+
+    ship.velocity.applyQuaternion(transport);
+
+    // Carry the ship's orientation around the planet
+ship.quaternion.premultiply(transport).normalize();
+
+    // Position ship at the intended altitude
+    ship.position.copy(planet.position)
+        .addScaledVector(newUp, targetRadius);
+
+} else {
+    ship.update(deltaTime);
+}
     }
 }
